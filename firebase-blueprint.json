@@ -1,0 +1,44 @@
+{
+  "entities": {
+    "EvaluationRequest": {
+      "title": "Evaluation Request",
+      "description": "A request submitted by a client for property evaluation.",
+      "type": "object",
+      "properties": {
+        "clientType": { "type": "string", "enum": ["fizica", "juridica"] },
+        "clientName": { "type": "string" },
+        "clientId": { "type": "string", "description": "CNP or CUI" },
+        "clientEmail": { "type": "string", "format": "email" },
+        "clientPhone": { "type": "string" },
+        "propertyType": { "type": "string" },
+        "propertyAddress": { "type": "string" },
+        "propertyArea": { "type": "number" },
+        "evaluationPurpose": { "type": "string" },
+        "status": { "type": "string", "enum": ["nou", "in_lucru", "finalizat", "anulat"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientType", "clientName", "clientEmail", "clientPhone", "propertyType", "propertyAddress", "evaluationPurpose", "status", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Admin user (appraiser) allowed to access the CRM.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/EvaluationRequest" },
+      "description": "Stores all evaluation requests submitted by clients."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores admin users."
+    }
+  }
+}

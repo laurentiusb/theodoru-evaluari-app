@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "laurentiu@theodoru.ro" && request.auth.token.email_verified == true)
+        );
+    }
+    
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    
+    function isValidRequest(data) {
+      return hasOnlyAllowedFields(['clientType', 'clientName', 'clientId', 'clientEmail', 'clientPhone', 'propertyType', 'propertyAddress', 'propertyArea', 'evaluationPurpose', 'status', 'notes', 'createdAt']) &&
+             data.clientType in ['fizica', 'juridica'] &&
+             data.clientName is string && data.clientName.size() > 0 && data.clientName.size() < 150 &&
+             (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 20)) &&
+             data.clientEmail is string && isValidEmail(data.clientEmail) && data.clientEmail.size() < 100 &&
+             data.clientPhone is string && data.clientPhone.size() >= 5 && data.clientPhone.size() < 20 &&
+             data.propertyType is string && data.propertyType.size() > 0 && data.propertyType.size() < 100 &&
+             data.propertyAddress is string && data.propertyAddress.size() > 0 && data.propertyAddress.size() < 300 &&
+             (!('propertyArea' in data) || (data.propertyArea is number && data.propertyArea >= 0)) &&
+             data.evaluationPurpose is string && data.evaluationPurpose.size() > 0 && data.evaluationPurpose.size() < 100 &&
+             data.status in ['nou', 'in_lucru', 'finalizat', 'anulat'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+             data.createdAt is timestamp;
+    }
+    
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['email', 'role']) &&
+             data.email is string && isValidEmail(data.email) &&
+             data.role == 'admin';
+    }
+
+    match /requests/{requestId} {
+      // Anyone can create a request (public form)
+      allow create: if isValidRequest(request.resource.data) && request.resource.data.status == 'nou';
+      // Only admins can read, update, or delete requests
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && isValidRequest(request.resource.data);
+    }
+    
+    match /users/{userId} {
+      allow read: if isAuthenticated() && request.auth.uid == userId;
+      allow create, update, delete: if isAdmin() && isValidUser(request.resource.data);
+    }
+  }
+}
